@@ -4,6 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>MotoRush 3D ULTRA</title>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#e6a078;font-family:Tahoma,Arial;color:white}
@@ -52,6 +62,7 @@ p{line-height:1.9;color:#d0deea;font-size:14px}
   </div>
  </div>
 </div>
+
 <div id="overlay">
  <div id="panel">
   <h1>MotoRush 3D</h1>
@@ -62,8 +73,8 @@ p{line-height:1.9;color:#d0deea;font-size:14px}
 </div>
 
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0xd99470);
@@ -93,16 +104,20 @@ scene.add(sun);
 
 const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 const asphalt=mat(0x292d32,.98), edge=mat(0xe9e4d9), grass=mat(0x526b45), dirt=mat(0x8c7058);
+
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(360,420),grass);
 ground.rotation.x=-Math.PI/2;ground.position.set(0,-.08,-170);ground.receiveShadow=true;scene.add(ground);
+
 const road=new THREE.Mesh(new THREE.PlaneGeometry(12,420),asphalt);
 road.rotation.x=-Math.PI/2;road.position.set(0,0,-170);road.receiveShadow=true;scene.add(road);
+
 for(const x of [-6,6]){
  const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(1.1,420),dirt);
  shoulder.rotation.x=-Math.PI/2;shoulder.position.set(x*1.08,-.025,-170);scene.add(shoulder);
  const line=new THREE.Mesh(new THREE.BoxGeometry(.12,.035,420),edge);
  line.position.set(x,.025,-170);scene.add(line);
 }
+
 const dashes=[];
 for(let z=12;z>-405;z-=12){
  const d=new THREE.Mesh(new THREE.BoxGeometry(.14,.035,5.2),edge);
@@ -118,7 +133,8 @@ for(let i=0;i<18;i++){
  m.rotation.y=Math.random()*Math.PI;m.scale.z=.65;
  scene.add(m);
 }
-// roadside trees, deliberately outside the road
+
+// roadside trees
 const scenery=[];
 function makeTree(x,z){
  const g=new THREE.Group();
@@ -133,6 +149,7 @@ for(let z=10;z>-400;z-=15){
  makeTree(-10-Math.random()*5,z);
  makeTree(10+Math.random()*5,z-7);
 }
+
 const rocks=[];
 for(let i=0;i<46;i++){
  const r=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.55,0),mat(0x77716a));
@@ -140,11 +157,12 @@ for(let i=0;i<46;i++){
  r.scale.y=.65;r.castShadow=true;scene.add(r);rocks.push(r);
 }
 
-// Load the downloaded GLB motorcycle and fit it automatically.
+// Load motorcycle model
 const bikeRoot=new THREE.Group();
 scene.add(bikeRoot);
 let bikeReady=false;
 const loader=new GLTFLoader();
+
 loader.load('./motobike_repslol.glb',gltf=>{
  const model=gltf.scene;
  model.updateMatrixWorld(true);
@@ -152,15 +170,15 @@ loader.load('./motobike_repslol.glb',gltf=>{
  const size=new THREE.Vector3();bounds.getSize(size);
  const center=new THREE.Vector3();bounds.getCenter(center);
  model.position.sub(center);
- // The source model is landscape-oriented; turn its long axis toward the road.
  model.rotation.y=Math.PI/2;
  model.scale.setScalar(3.0/Math.max(size.x,size.z));
  model.updateMatrixWorld(true);
  const fitted=new THREE.Box3().setFromObject(model);
  model.position.y-=fitted.min.y;
  model.traverse(o=>{
-  if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
-   if(o.material){o.material.side=THREE.DoubleSide;}
+  if(o.isMesh){
+   o.castShadow=true;o.receiveShadow=true;
+   if(o.material)o.material.side=THREE.DoubleSide;
   }
  });
  bikeRoot.add(model);
@@ -177,16 +195,39 @@ shadow.rotation.x=-Math.PI/2;shadow.scale.set(1.1,1.8,1);shadow.position.set(0,.
 
 let running=false,speed=0,distance=0,lane=0,gas=false,brake=false,last=performance.now();
 const $=id=>document.getElementById(id);
-function start(){running=true;speed=25;distance=0;lane=0;bikeRoot.position.x=0;$('overlay').classList.add('hide');last=performance.now();}
+
+function start(){
+ running=true;
+ speed=25;
+ distance=0;
+ lane=0;
+ bikeRoot.position.x=0;
+ $('overlay').classList.add('hide');
+ last=performance.now();
+}
 $('start').onclick=start;
+
 function hold(id,fn){
  const el=$(id);
- el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);fn(true);});
+ el.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  el.setPointerCapture(e.pointerId);
+  fn(true);
+ });
  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,()=>fn(false)));
 }
-hold('gas',v=>gas=v);hold('brake',v=>brake=v);
-$('left').addEventListener('pointerdown',e=>{e.preventDefault();lane=Math.max(-1,lane-1);});
-$('right').addEventListener('pointerdown',e=>{e.preventDefault();lane=Math.min(1,lane+1);});
+hold('gas',v=>gas=v);
+hold('brake',v=>brake=v);
+
+$('left').addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ lane=Math.max(-1,lane-1);
+});
+$('right').addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ lane=Math.min(1,lane+1);
+});
+
 addEventListener('keydown',e=>{
  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault();
  if(e.key==='ArrowLeft'||e.key==='a')lane=Math.max(-1,lane-1);
@@ -199,22 +240,30 @@ addEventListener('keyup',e=>{
  if(['ArrowUp','w'].includes(e.key))gas=false;
  if(['ArrowDown','s'].includes(e.key))brake=false;
 });
+
 function animate(now){
  requestAnimationFrame(animate);
- const dt=Math.min((now-last)/1000,.045);last=now;
+ const dt=Math.min((now-last)/1000,.045);
+ last=now;
+
  if(running){
   speed=THREE.MathUtils.clamp(speed+(gas?30:-5)*dt-(brake?65*dt:0),0,220);
   const move=speed/3.6*dt;
+
   bikeRoot.position.x=THREE.MathUtils.damp(bikeRoot.position.x,lane*3.4,.16,dt);
   bikeRoot.rotation.z=THREE.MathUtils.damp(bikeRoot.rotation.z,(lane*3.4-bikeRoot.position.x)*-.11,.15,dt);
   bikeRoot.rotation.x=Math.sin(now*.004)*.008*(speed/100);
+
   shadow.position.x=bikeRoot.position.x;
+
   camera.position.x=THREE.MathUtils.damp(camera.position.x,bikeRoot.position.x*.32,.8,dt);
   camera.position.y=THREE.MathUtils.damp(camera.position.y,4.8+speed*.001,.8,dt);
   camera.lookAt(bikeRoot.position.x*.25,1.15,-8);
+
   dashes.forEach(d=>{d.position.z+=move;if(d.position.z>16)d.position.z-=420;});
   scenery.forEach(t=>{t.position.z+=move;if(t.position.z>22)t.position.z-=420;});
   rocks.forEach(r=>{r.position.z+=move;if(r.position.z>22)r.position.z-=420;});
+
   distance+=move;
   $('speed').textContent=Math.round(speed);
   $('score').textContent=Math.floor(distance);
@@ -222,8 +271,10 @@ function animate(now){
  renderer.render(scene,camera);
 }
 requestAnimationFrame(animate);
+
 addEventListener('resize',()=>{
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
 </script>
